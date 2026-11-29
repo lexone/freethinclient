@@ -40,6 +40,12 @@ jobs:
           python3 -c "import json; a=json.load(open('output/autoinstall-from-iso.json'))['autoinstall']; assert a['interactive-sections']==['network','storage','identity']"
       - name: Capture BIOS and UEFI boot in empty QEMU machines
         run: python3 tests/smoke_server_iso_boot.py "output/freethinclient-server-$(cat VERSION)-amd64.iso" output/boot-validation
+      - name: Save boot evidence
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: server-iso-boot-evidence
+          path: output/boot-validation/
+          retention-days: 7
       - name: Split media for release download
         run: |
           python3 scripts/split-iso.py "output/freethinclient-server-$(cat VERSION)-amd64.iso" output/download
@@ -51,5 +57,28 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           version=$(cat VERSION)
-          gh release create "appliance-v$version" --target "$GITHUB_SHA" --prerelease --title "FreeThinClient Server $version - ISO de instalacao assistida" --notes-file docs/ISO-SERVIDOR.md
-          gh release upload "appliance-v$version" output/download/*
+          tag="appliance-v$version"
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --target "$GITHUB_SHA" --draft --prerelease --title "FreeThinClient Server $version - ISO de instalacao assistida" --notes-file docs/ISO-SERVIDOR.md
+          else
+            gh release edit "$tag" --draft --prerelease
+          fi
+          for file in output/download/*; do
+            # Firmware can leave a serial log empty; GitHub rejects zero bytes.
+            [[ -s "$file" ]] || continue
+            uploaded=false
+            for attempt in 1 2 3; do
+              if gh release upload "$tag" "$file" --clobber; then uploaded=true; break; fi
+              sleep 2
+            done
+            [[ "$uploaded" == true ]] || exit 1
+          done
+          gh release view "$tag" --json assets > output/uploaded-assets.json
+          python3 - <<'PY'
+          import json,pathlib
+          assets={item['name']:item['size'] for item in json.load(open('output/uploaded-assets.json'))['assets']}
+          for file in pathlib.Path('output/download').iterdir():
+              if file.stat().st_size: assert assets.get(file.name)==file.stat().st_size,file.name
+          print('Todas as partes e metadados publicados com os tamanhos corretos.')
+          PY
+          gh release edit "$tag" --draft=false --prerelease --notes-file docs/ISO-SERVIDOR.md
