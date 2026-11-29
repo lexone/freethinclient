@@ -1,81 +1,107 @@
 # FreeThinClient
 
-Painel de administração para um ambiente de thin clients Linux iniciado por PXE,
-com Chrome, Citrix Workspace e RDP. Servidor em VM VMware, DHCP existente no Windows Server.
+Painel web em português para thin clients Linux: grupos, quiosque, navegador,
+RDP/Citrix, atualização de imagem, auditoria e console remoto no navegador.
 
-**Estado: 0.1.0, piloto do plano de controle.** Esta versão instala o painel,
-salva um perfil global e o wallpaper, e implementa atualizações assinadas.
-Ela **ainda não gera a imagem Linux dos clientes, ativa PXE nem distribui configurações**.
-Não é uma instalação do produto openthinclient e não tem vínculo com ele.
+**Versão 0.2.7.** Servidor Ubuntu Server 24.04 LTS amd64 e clientes Debian 12.
+O fluxo é testado em servidores descartáveis e navegador real. Homologue a ISO,
+a instalação e o hardware no seu ambiente antes de ampliar a implantação.
 
-## Instalação no servidor
+## Tutorial ilustrado
 
-Ubuntu Server **24.04 LTS amd64** novo; ponto de partida do piloto:
-4 vCPU, 8 GB RAM e 100 GB de disco. A capacidade de 50+ clientes depende do
-teste de boot simultâneo e do futuro mecanismo de distribuição da imagem.
+- [Instalação e operação com imagens](docs/INSTALACAO.md)
+- [Tutorial em PDF](docs/FreeThinClient-Instalacao.pdf)
+- [ISO do servidor](docs/ISO-SERVIDOR.md)
+
+![Painel de máquinas](docs/images/03-maquinas.png)
+
+As capturas são do próprio painel, com dados de demonstração.
+
+## Instalação automatizada em Ubuntu novo
+
+Referência: **4 vCPU, 8 GB RAM, 100 GB de disco**, internet e IPv4 estável/reservado.
+Use máquina física amd64 ou VM em VMware, Hyper-V, VirtualBox ou outro virtualizador. Conecte-a à rede que alcança os PCs.
+O instalador não ativa DHCP concorrente na rede.
 
 ```bash
 sudo apt update
 sudo apt install -y git
-git clone https://github.com/lexone/freethinclient.git
+git clone --branch v0.2.7 --depth 1 https://github.com/lexone/freethinclient.git
 cd freethinclient
-sudo bash install.sh --server-name IP_OU_DNS_DA_VM
+sudo bash scripts/setup-server.sh --server-name IP_DA_VM --with-client-image
 ```
 
-Substitua `IP_OU_DNS_DA_VM` pelo endereço atual. Revise o código antes de executar
-com sudo. A senha aleatória do usuário `admin` aparece uma única vez no terminal.
-Abra **https://IP_OU_DNS_DA_VM:8443**. O instalador cria certificado local;
-valide a impressão digital no console e substitua pela CA da empresa em produção.
+Troque `IP_DA_VM` pelo IPv4 real. O comando instala o painel, gera o Debian 12
+cliente e publica HTTP/TFTP. A geração pode levar dezenas de minutos. Omita
+`--with-client-image` para instalar só o painel. `--server-name auto` detecta o
+IPv4 da interface da rota padrão; confira e reserve o endereço antes de usá-lo.
 
-O script instala dependências, usuário sem shell, serviços systemd, nginx/TLS,
-SQLite e o verificador de updates. Não muda IP, VLAN, DHCP, firewall ou PXE.
-Uma segunda execução preserva a instalação existente e não redefine senhas.
+```bash
+sudo cat /etc/freethinclient/initial-admin.txt
+```
 
-## O que funciona nesta versão
+Acesse `https://IP_DA_VM:8443` com `admin` e a senha exclusiva gerada. Compare a
+impressão digital do certificado com a mostrada no console; use uma CA da
+organização em produção. A preparação preserva painel e imagem já existentes.
 
-- Login administrativo, hash scrypt, sessão com validade de uma hora e CSRF.
-- Perfil global: organização, nome do grupo, Chrome, URL Citrix e destino RDP.
-- Upload de wallpaper PNG/JPEG de até 5 MB e prévia autenticada.
-- Consulta de releases estáveis GitHub; token opcional para repositório privado.
-- Update pelo painel com assinatura RSA/SHA-256, hash/tamanho do pacote,
-  compatibilidade, backup SQLite, troca de diretório e teste de saúde.
-- Rollback automático e recuperação de transação pendente após reinício.
-- Registro de alterações administrativas e status persistido do atualizador.
+## ISO do servidor
 
-Não há máquinas fictícias cadastradas. Os campos do perfil ficam armazenados
-para a futura integração com os clientes; não alteram sessões Windows ou Citrix.
+A mídia combina Ubuntu Server oficial com o instalador FreeThinClient. Você
+escolhe rede, disco e conta Linux; no primeiro boot, o painel e, no perfil
+completo, a imagem cliente são preparados automaticamente. **Requer internet**
+para pacotes e build inicial. Não inclui senha universal, chave privada de
+assinatura nem certificado cliente compartilhado.
 
-## Próxima etapa: piloto PXE
+Veja [ISO-SERVIDOR.md](docs/ISO-SERVIDOR.md) para download, montagem das partes,
+máquinas físicas/virtuais e validação. Use a mídia em **equipamento ou VM novos**, preservando o piloto já instalado.
 
-Precisaremos de IP definitivo, sub-rede/VLAN, versão do Windows DHCP, existência
-de WDS/SCCM, um PC de teste e informação BIOS/UEFI/Secure Boot.
-A imagem dos clientes deverá incluir desktop leve, Chrome, cliente RDP e o
-instalador Citrix obtido conforme a licença do fabricante. Multi-grupos,
-enrollment de clientes, aplicação do wallpaper e comandos remotos ainda não
-foram implementados. Veja [plano PXE](docs/PXE.md).
+## Atualizar o ambiente existente
+
+No painel: **Atualizações → Consultar GitHub → Instalar versão verificada**.
+Assinatura, SHA-256, backup, saúde e rollback são verificados. Usuários, senhas,
+grupos e dispositivos são preservados. Não reinstale o piloto para atualizá-lo.
+
+Após mudanças no agente/desktop: **Imagens e boot → Atualizar componentes do
+cliente**, aguarde concluir e reinicie os PCs pelo PXE. Mudanças só no painel,
+como a correção de imagens JPEG do VNC na 0.2.6, dispensam recompilar o Linux.
+
+## Funcionalidades
+
+- Cadastro/aprovação, grupos, status e credenciais individuais dos agentes.
+- Blue Workspace, atalhos, energia e exibição de IP/nome no desktop.
+- Navegador/RDP/Citrix: inicialização automática, tela inteira, quiosque e parâmetros validados.
+- Rede/Wi-Fi e DNS por grupo, com resultado informado pelo agente.
+- Manutenção da imagem Debian 12, Chromium/Chrome, pacote Citrix e rollback.
+- noVNC para administradores, visualização e controle opcional de teclado/mouse.
+- Usuários, permissões, auditoria e login lembrado por 30 dias.
+- Atualizações assinadas e log por etapas.
+
+O Citrix ICA nativo depende do pacote oficial. Secure Boot dos clientes, hardware
+Wi-Fi, impressão gerenciada e instalação permanente em disco não têm homologação
+geral. O dimensionamento para 50+ PCs depende da imagem e da carga de boot.
 
 ## Documentação
 
 | Documento | Conteúdo |
 |---|---|
-| [Arquitetura](docs/ARQUITETURA.md) | Componentes, permissões e diretórios |
-| [Atualizações](docs/ATUALIZACOES.md) | Chaves, releases, validação, rollback |
-| [Operação](docs/OPERACAO.md) | Instalação, troca de endereço, backup, recuperação |
-| [PXE](docs/PXE.md) | Integração planejada com Windows DHCP |
-| [Validação](docs/VALIDACAO.md) | Testes automatizados e homologação na VM |
-| [Segurança](SECURITY.md) | Limites, credenciais e modelo de confiança |
-| [Changelog](CHANGELOG.md) | Histórico de versões |
+| [Tutorial ilustrado](docs/INSTALACAO.md) | Instalar e operar |
+| [ISO do servidor](docs/ISO-SERVIDOR.md) | Mídia e primeiro boot |
+| [Clientes](docs/CLIENTES.md) | ISO cliente, PXE, certificados e identidade |
+| [Arquitetura](docs/ARQUITETURA.md) | Componentes e diretórios |
+| [Atualizações](docs/ATUALIZACOES.md) | Assinaturas, publicação e rollback |
+| [Operação](docs/OPERACAO.md) | Senha, endereço, backup e recuperação |
+| [PXE](docs/PXE.md) | DHCP Windows existente |
+| [Segurança](SECURITY.md) | Credenciais e confiança |
 
-## Desenvolvimento
-
-Python 3.11+ para testes; Python 3.12 do Ubuntu 24.04 no servidor. Sem pip ou
-dependências Python externas. OpenSSL é necessário para assinatura/verificação.
+## Validação
 
 ```bash
 python3 -m unittest discover -s tests -v
-bash -n install.sh
-node --check web/app.js
+for script in install.sh scripts/*.sh; do bash -n "$script"; done
+node tests/ui-navigation.cjs
+node tests/ui-remote.cjs
 ```
 
-O CI inclui teste do instalador em contêiner systemd descartável. O teste em
-VMware e em hardware PXE real continua necessário antes de produção.
+O CI exercita API/UI, XFCE, imagem, systemd, update/rollback, DNS e pixels no
+Chrome com x11vnc e Tight JPEG. O build da ISO verifica o checksum Ubuntu e as
+estruturas de boot. Essas verificações não substituem homologação no equipamento de destino.
