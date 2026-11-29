@@ -7,6 +7,7 @@ import subprocess
 import sys
 import shutil
 import os
+from unittest.mock import patch
 from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -15,6 +16,23 @@ iso=importlib.util.module_from_spec(spec);spec.loader.exec_module(iso)
 
 
 class ServerIsoTests(unittest.TestCase):
+    def test_builder_accepts_read_only_grub_extracted_from_optical_media(self):
+        with tempfile.TemporaryDirectory() as folder:
+            folder=Path(folder);base=folder/'ubuntu.iso';base.write_bytes(b'verified media fixture')
+            output=folder/'result.iso'
+            def xorriso(command,**kwargs):
+                if '-extract' in command:
+                    name=command[command.index('-extract')+1];target=Path(command[-1])
+                    target.write_text('Ubuntu-Server 24.04.5 LTS amd64' if name=='/.disk/info' else 'Try or Install Ubuntu Server')
+                    target.chmod(0o444)
+                else:
+                    grub=Path(command[command.index('/boot/grub/grub.cfg')-1])
+                    self.assertIn('Instalar FreeThinClient',grub.read_text())
+                    output.write_bytes(b'remastered fixture')
+            with patch.object(sys,'argv',['builder','--ubuntu-iso',str(base),'--ubuntu-sha256',iso.digest(base),'--output',str(output)]),patch.object(iso.shutil,'which',return_value='xorriso'),patch.object(iso.subprocess,'run',side_effect=xorriso):
+                iso.main()
+            self.assertTrue((folder/'SHA256SUMS').is_file())
+
     def test_media_requires_network_disk_and_identity_choices(self):
         value=iso.autoinstall()['autoinstall']
         self.assertEqual(value['interactive-sections'],['network','storage','identity'])

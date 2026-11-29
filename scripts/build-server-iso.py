@@ -79,6 +79,8 @@ def main():
             raise SystemExit('A mídia deve ser Ubuntu Server 24.04 LTS amd64.')
         subprocess.run(['xorriso','-osirrox','on','-indev',str(base),'-extract','/boot/grub/grub.cfg',str(grub)],check=True)
         text=grub.read_text();text=text.replace('Try or Install Ubuntu Server','Instalar FreeThinClient (rede, disco e usuario)')
+        # xorriso preserves the read-only mode of files stored on optical media.
+        grub.chmod(0o644)
         grub.write_text(text)
         # Do not pass the zero-touch `autoinstall` kernel flag: retain the
         # installer's confirmation as well as network/storage/identity screens.

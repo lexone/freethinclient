@@ -20,7 +20,7 @@ requerem internet/DNS. O painel pode ficar disponível antes da imagem cliente.
 
 Use PC amd64 compatível com Linux ou uma VM nova em VMware, Hyper-V, VirtualBox ou outro virtualizador x86_64. Referência: 4 vCPU, 8 GB RAM e 100 GB de disco.
 Conecte a placa à rede que alcança clientes e DHCP. Monte a ISO, inicie por ela
-e confira o disco novo da VM. Defina uma conta Linux e senha próprias; essa conta
+e confira o disco escolhido para a instalação. Defina uma conta Linux e senha próprias; essa conta
 é separada do `admin` do painel. Use IP estável ou reserva DHCP, pois o endereço
 e a CA são vinculados à imagem cliente durante o build.
 
@@ -57,7 +57,7 @@ powershell -ExecutionPolicy Bypass -File .\join-iso.ps1
 
 O script verifica as partes e o hash final antes de disponibilizar a ISO. Não
 misture versões. Confira a descrição da release e os resultados do workflow:
-construção/checksum/boot não equivalem à instalação completa homologada no VMware.
+construção/checksum/boot não equivalem à instalação completa homologada no equipamento de destino.
 
 ## Gerar sua mídia
 

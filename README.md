@@ -20,7 +20,7 @@ As capturas são do próprio painel, com dados de demonstração.
 ## Instalação automatizada em Ubuntu novo
 
 Referência: **4 vCPU, 8 GB RAM, 100 GB de disco**, internet e IPv4 estável/reservado.
-No VMware, conecte a VM à rede de gerenciamento/laboratório que alcança os PCs.
+Use máquina física amd64 ou VM em VMware, Hyper-V, VirtualBox ou outro virtualizador. Conecte-a à rede que alcança os PCs.
 O instalador não ativa DHCP concorrente na rede.
 
 ```bash
@@ -53,7 +53,7 @@ para pacotes e build inicial. Não inclui senha universal, chave privada de
 assinatura nem certificado cliente compartilhado.
 
 Veja [ISO-SERVIDOR.md](docs/ISO-SERVIDOR.md) para download, montagem das partes,
-VMware e validação. Use a mídia em **VM nova**, não no piloto já instalado.
+máquinas físicas/virtuais e validação. Use a mídia em **equipamento ou VM novos**, preservando o piloto já instalado.
 
 ## Atualizar o ambiente existente
 
@@ -104,4 +104,4 @@ node tests/ui-remote.cjs
 
 O CI exercita API/UI, XFCE, imagem, systemd, update/rollback, DNS e pixels no
 Chrome com x11vnc e Tight JPEG. O build da ISO verifica o checksum Ubuntu e as
-estruturas de boot. Essas verificações não substituem homologação no VMware.
+estruturas de boot. Essas verificações não substituem homologação no equipamento de destino.
