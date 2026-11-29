@@ -26,6 +26,18 @@ def digest(path):
     return result.hexdigest()
 
 
+def media_checksums(original,overrides):
+    """Retain Ubuntu's media checks and refresh added or modified files."""
+    lines=[]
+    for line in original.splitlines():
+        name=line[34:].removeprefix('./')
+        if name not in overrides and name!='md5sum.txt':lines.append(line)
+    for name,path in sorted(overrides.items()):
+        checksum=hashlib.md5(Path(path).read_bytes(),usedforsecurity=False).hexdigest()
+        lines.append(checksum+'  ./'+name)
+    return '\n'.join(lines)+'\n'
+
+
 def autoinstall():
     return {'autoinstall':{'version':1,'interactive-sections':['network','storage','identity'],
         'locale':'pt_BR.UTF-8','keyboard':{'layout':'br'},'timezone':'America/Sao_Paulo',
@@ -82,11 +94,17 @@ def main():
         # xorriso preserves the read-only mode of files stored on optical media.
         grub.chmod(0o644)
         grub.write_text(text)
+        original_checksums=folder/'original-md5sum.txt'
+        subprocess.run(['xorriso','-osirrox','on','-indev',str(base),'-extract','/md5sum.txt',str(original_checksums)],check=True)
+        checksums=folder/'updated-md5sum.txt'
+        overrides={'boot/grub/grub.cfg':grub,'autoinstall.yaml':config}
+        overrides.update({'freethinclient/'+file.name:file for file in media.iterdir()})
+        checksums.write_text(media_checksums(original_checksums.read_text(),overrides))
         # Do not pass the zero-touch `autoinstall` kernel flag: retain the
         # installer's confirmation as well as network/storage/identity screens.
         subprocess.run(['xorriso','-indev',str(base),'-outdev',str(output),'-boot_image','any','replay',
                         '-map',str(config),'/autoinstall.yaml','-map',str(media),'/freethinclient',
-                        '-map',str(grub),'/boot/grub/grub.cfg','-commit','-end'],check=True)
+                        '-map',str(grub),'/boot/grub/grub.cfg','-map',str(checksums),'/md5sum.txt','-commit','-end'],check=True)
     (output.parent/'SHA256SUMS').write_text(digest(output)+'  '+output.name+'\n')
     print('ISO criada:',output)
     print('Instalação assistida: rede, disco e conta Linux. Pacotes e imagem cliente exigem internet no primeiro boot.')

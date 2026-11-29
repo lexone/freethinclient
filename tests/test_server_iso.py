@@ -23,15 +23,28 @@ class ServerIsoTests(unittest.TestCase):
             def xorriso(command,**kwargs):
                 if '-extract' in command:
                     name=command[command.index('-extract')+1];target=Path(command[-1])
-                    target.write_text('Ubuntu-Server 24.04.5 LTS amd64' if name=='/.disk/info' else 'Try or Install Ubuntu Server')
+                    target.write_text('Ubuntu-Server 24.04.5 LTS amd64' if name=='/.disk/info' else '0'*32+'  ./boot/grub/grub.cfg\n' if name=='/md5sum.txt' else 'Try or Install Ubuntu Server')
                     target.chmod(0o444)
                 else:
                     grub=Path(command[command.index('/boot/grub/grub.cfg')-1])
                     self.assertIn('Instalar FreeThinClient',grub.read_text())
+                    checksums=Path(command[command.index('/md5sum.txt')-1]).read_text()
+                    self.assertNotIn('0'*32,checksums)
+                    self.assertIn('./freethinclient/payload.tar.gz',checksums)
                     output.write_bytes(b'remastered fixture')
             with patch.object(sys,'argv',['builder','--ubuntu-iso',str(base),'--ubuntu-sha256',iso.digest(base),'--output',str(output)]),patch.object(iso.shutil,'which',return_value='xorriso'),patch.object(iso.subprocess,'run',side_effect=xorriso):
                 iso.main()
             self.assertTrue((folder/'SHA256SUMS').is_file())
+
+    def test_media_checksums_preserve_ubuntu_and_replace_changed_entries(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path=Path(folder)/'new';path.write_bytes(b'new configuration')
+            old='a'*32+'  ./casper/filesystem.squashfs\n'+'b'*32+'  ./boot/grub/grub.cfg\n'
+            result=iso.media_checksums(old,{'boot/grub/grub.cfg':path})
+            self.assertIn('a'*32+'  ./casper/filesystem.squashfs',result)
+            self.assertNotIn('b'*32,result)
+            import hashlib
+            self.assertIn(hashlib.md5(path.read_bytes()).hexdigest()+'  ./boot/grub/grub.cfg',result)
 
     def test_media_requires_network_disk_and_identity_choices(self):
         value=iso.autoinstall()['autoinstall']

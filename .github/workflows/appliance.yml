@@ -61,7 +61,9 @@ jobs:
           if ! gh release view "$tag" >/dev/null 2>&1; then
             gh release create "$tag" --target "$GITHUB_SHA" --draft --prerelease --title "FreeThinClient Server $version - ISO de instalacao assistida" --notes-file docs/ISO-SERVIDOR.md
           else
+            test "$(gh release view "$tag" --json isPrerelease --jq .isPrerelease)" = true
             gh release edit "$tag" --draft --prerelease
+            gh api "repos/$GITHUB_REPOSITORY/git/refs/tags/$tag" -X PATCH -f sha="$GITHUB_SHA" -F force=false
           fi
           for file in output/download/*; do
             # Firmware can leave a serial log empty; GitHub rejects zero bytes.
