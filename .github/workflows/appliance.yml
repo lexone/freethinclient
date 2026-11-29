@@ -38,6 +38,12 @@ jobs:
           grep -q 'UEFI' output/boot-structure.txt
           xorriso -osirrox on -indev "output/freethinclient-server-$(cat VERSION)-amd64.iso" -extract /autoinstall.yaml output/autoinstall-from-iso.json
           python3 -c "import json; a=json.load(open('output/autoinstall-from-iso.json'))['autoinstall']; assert a['interactive-sections']==['network','storage','identity']"
+      - name: Verify checksums inside the completed installation media
+        run: |
+          mkdir output/iso-check
+          sudo mount -o loop,ro "output/freethinclient-server-$(cat VERSION)-amd64.iso" output/iso-check
+          trap 'sudo umount output/iso-check' EXIT
+          (cd output/iso-check && md5sum --quiet -c md5sum.txt)
       - name: Capture BIOS and UEFI boot in empty QEMU machines
         run: python3 tests/smoke_server_iso_boot.py "output/freethinclient-server-$(cat VERSION)-amd64.iso" output/boot-validation
       - name: Save boot evidence
