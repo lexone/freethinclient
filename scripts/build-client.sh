@@ -31,7 +31,7 @@ BUILD=$PWD
 lb config --mode debian --distribution bookworm --architecture amd64 \
   --binary-image iso-hybrid --bootloaders 'syslinux grub-efi' \
   --archive-areas 'main contrib non-free non-free-firmware' \
-  --debian-installer none --apt-recommends false --uefi-secure-boot disable \
+  --debian-installer live --apt-recommends false --uefi-secure-boot disable \
   --bootappend-live 'boot=live quiet loglevel=3 components username=thinclient hostname=freethinclient locales=pt_BR.UTF-8 keyboard-layouts=br timezone=America/Sao_Paulo nopersistence'
 mkdir -p config/package-lists config/hooks/live
 cat > config/package-lists/freethinclient.list.chroot <<'EOF'
@@ -55,6 +55,7 @@ chromium
 freerdp2-x11
 python3
 python3-gi
+sudo
 gir1.2-gtk-3.0
 zenity
 x11vnc

@@ -140,6 +140,23 @@ class Handler(BaseHTTPRequestHandler):
         session = self.session()
         if not session:
             return self.reply(401, {"error": "Entre no painel."})
+        if path == '/api/boot/client.iso':
+            if session['role'] != 'admin':
+                return self.reply(403, {'error':'Somente administradores baixam a mídia de instalação'})
+            file=Path(self.server.configuration.get('boot_root','/srv/freethinclient/boot'))/'freethinclient-blue-amd64.iso'
+            if not file.is_file():
+                return self.reply(404, {'error':'A primeira imagem cliente ainda não foi gerada/publicada'})
+            self.send_response(200)
+            self.send_header('Content-Type','application/x-iso9660-image')
+            self.send_header('Content-Length',str(file.stat().st_size))
+            self.send_header('Content-Disposition','attachment; filename="freethinclient-blue-amd64.iso"')
+            self.send_header('Cache-Control','no-store')
+            self.end_headers()
+            try:
+                with file.open('rb') as source:
+                    for block in iter(lambda:source.read(1024*1024),b''):self.wfile.write(block)
+            except (BrokenPipeError,ConnectionError):self.close_connection=True
+            return
         if path == '/api/images':
             if session['role'] != 'admin':
                 return self.reply(403, {'error': 'Somente administradores gerenciam imagens'})
@@ -324,6 +341,7 @@ class Handler(BaseHTTPRequestHandler):
         root = Path(self.server.configuration.get('boot_root', '/srv/freethinclient/boot'))
         required = ('vmlinuz', 'initrd.img', 'filesystem.squashfs', 'boot.ipxe')
         return {'files': {name: (root / name).is_file() for name in required},
+                'iso_available':(root/'freethinclient-blue-amd64.iso').is_file(),
                 'image_available': all((root / name).is_file() for name in required),
                 'pxe_verified': False,
                 'message': 'BIOS/UEFI e DHCP precisam de validação em um cliente real.'}

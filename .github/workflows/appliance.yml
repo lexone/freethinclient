@@ -1,0 +1,55 @@
+name: Build server installation ISO
+on:
+  workflow_dispatch:
+  push:
+    branches: ['appliance/v*']
+permissions:
+  contents: read
+concurrency:
+  group: appliance-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  iso:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Validate generator and scripts
+        run: |
+          python3 -m unittest discover -s tests -p test_server_iso.py -v
+          for script in install.sh scripts/*.sh; do bash -n "$script"; done
+          test "${GITHUB_REF_NAME}" = "appliance/v$(cat VERSION)"
+      - name: Prepare ISO builder
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xorriso qemu-system-x86 ovmf python3-pil
+      - name: Download and verify official Ubuntu Server
+        run: |
+          mkdir -p media output
+          curl --fail --location --retry 3 --output media/ubuntu.iso https://releases.ubuntu.com/24.04/ubuntu-24.04.5-live-server-amd64.iso
+          echo '97f3d7ffb032c3eb3b23d2c8be9cc76e60c2c1f2c0146ba5ba9fe01cafae0fd8  media/ubuntu.iso' | sha256sum -c -
+      - name: Build installation media
+        run: |
+          python3 scripts/build-server-iso.py --ubuntu-iso media/ubuntu.iso --output "output/freethinclient-server-$(cat VERSION)-amd64.iso"
+          xorriso -indev "output/freethinclient-server-$(cat VERSION)-amd64.iso" -report_el_torito plain 2>&1 | tee output/boot-structure.txt
+          grep -q 'BIOS' output/boot-structure.txt
+          grep -q 'UEFI' output/boot-structure.txt
+          xorriso -osirrox on -indev "output/freethinclient-server-$(cat VERSION)-amd64.iso" -extract /autoinstall.yaml output/autoinstall-from-iso.json
+          python3 -c "import json; a=json.load(open('output/autoinstall-from-iso.json'))['autoinstall']; assert a['interactive-sections']==['network','storage','identity']"
+      - name: Capture BIOS and UEFI boot in empty QEMU machines
+        run: python3 tests/smoke_server_iso_boot.py "output/freethinclient-server-$(cat VERSION)-amd64.iso" output/boot-validation
+      - name: Split media for release download
+        run: |
+          python3 scripts/split-iso.py "output/freethinclient-server-$(cat VERSION)-amd64.iso" output/download
+          cp scripts/join-iso.ps1 output/download/
+          cp output/boot-structure.txt output/download/
+          cp output/boot-validation/* output/download/
+      - name: Publish installation media separately from app updates
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(cat VERSION)
+          gh release create "appliance-v$version" --target "$GITHUB_SHA" --prerelease --title "FreeThinClient Server $version - ISO de instalacao assistida" --notes-file docs/ISO-SERVIDOR.md
+          gh release upload "appliance-v$version" output/download/*

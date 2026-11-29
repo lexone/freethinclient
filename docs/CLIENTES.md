@@ -18,7 +18,7 @@ usadas como referência, sem copiar o código ou a marca do produto.
 - Publicação HTTP/TFTP separada do DHCP existente.
 
 Os testes do painel não comprovam boot físico. A ISO só existe depois de um
-build bem-sucedido em Linux. Não há ISO pré-compilada neste repositório.
+build bem-sucedido em Linux. A ISO de cada ambiente é gerada pelo próprio servidor, incorporando seu endereço e CA. Na 0.2.7 ela inclui o instalador Debian Live para disco local, ainda exigindo homologação no equipamento de destino.
 
 ## Atualizar uma VM que já tem o painel
 

@@ -1,0 +1,18 @@
+[Unit]
+Description=FreeThinClient automated initial server preparation
+Wants=network-online.target
+After=network-online.target cloud-final.service
+ConditionPathExists=!/var/lib/freethinclient-setup/complete
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/freethinclient-installer
+ExecStart=/bin/bash /opt/freethinclient-installer/scripts/appliance-firstboot.sh
+TimeoutStartSec=10800
+UMask=0027
+StandardOutput=journal+console
+StandardError=journal+console
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

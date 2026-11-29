@@ -12,16 +12,18 @@ SERVER_NAME=''
 REPOSITORY='lexone/freethinclient'
 RELEASE_PUBLIC_KEY="$SOURCE/deploy/release-public.pem"
 CUSTOM_RELEASE_KEY=false
+CREDENTIALS_FILE=''
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --server-name) SERVER_NAME=${2:?Informe IP ou DNS}; shift 2 ;;
     --repository) REPOSITORY=${2:?Informe dono/repositorio}; shift 2 ;;
     --release-public-key) RELEASE_PUBLIC_KEY=${2:?Informe o caminho da chave pública}; CUSTOM_RELEASE_KEY=true; shift 2 ;;
+    --credentials-file) CREDENTIALS_FILE=${2:?Informe um arquivo novo para as credenciais iniciais}; shift 2 ;;
     *) echo "Argumento desconhecido: $1" >&2; exit 1 ;;
   esac
 done
 [[ -n "$SERVER_NAME" ]] || { echo 'Uso: sudo bash install.sh --server-name IP_OU_DNS' >&2; exit 1; }
-export SERVER_NAME REPOSITORY SOURCE
+export SERVER_NAME REPOSITORY SOURCE CREDENTIALS_FILE
 [[ "$REPOSITORY" == lexone/freethinclient || "$CUSTOM_RELEASE_KEY" == true ]] || { echo 'Outro publicador exige --release-public-key com sua chave pública.' >&2; exit 1; }
 python3 - <<'PY'
 import ipaddress,os,re
@@ -31,6 +33,11 @@ path.insert(0,os.environ['SOURCE'])
 from app.github import valid_repository
 from app.security import version_tuple
 valid_repository(os.environ['REPOSITORY'])
+receipt=os.environ.get('CREDENTIALS_FILE','')
+if receipt and not Path("/etc/freethinclient/panel.json").exists():
+    path=Path(receipt)
+    if not path.is_absolute() or path.exists() or path.is_symlink() or not path.parent.is_dir():
+        raise SystemExit('Use um caminho absoluto novo em um diretório existente para as credenciais')
 version_tuple((Path(os.environ['SOURCE'])/'VERSION').read_text().strip())
 name=os.environ['SERVER_NAME']
 try: ipaddress.ip_address(name)
@@ -91,7 +98,14 @@ subprocess.run(['openssl','req','-x509','-nodes','-newkey','rsa:3072','-days','3
     '-addext','subjectAltName='+san],check=True,capture_output=True)
 (root/'tls.key').chmod(0o600)
 # Show the generated password once. No plaintext credential file is retained.
-print('\nUSUARIO DO PAINEL: admin\nSENHA INICIAL: '+password+'\nGuarde em seu gerenciador de senhas.\n')
+receipt=os.environ.get('CREDENTIALS_FILE','')
+credentials='USUARIO DO PAINEL: admin\nSENHA INICIAL: '+password+'\n'
+if receipt:
+    fd=os.open(receipt,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)
+    with os.fdopen(fd,'w') as output: output.write(credentials)
+    print('Credenciais iniciais salvas em arquivo root 0600: '+receipt)
+else:
+    print('\n'+credentials+'Guarde em seu gerenciador de senhas.\n')
 PY
 chown root:freethinclient /etc/freethinclient/panel.json
 chmod 0640 /etc/freethinclient/panel.json
@@ -111,6 +125,7 @@ import json,urllib.request
 with urllib.request.urlopen('http://127.0.0.1:8080/healthz',timeout=10) as response:
     assert json.load(response)['status']=='ok'
 PY
+openssl x509 -in /etc/freethinclient/tls.crt -noout -fingerprint -sha256
 echo "Painel: https://$SERVER_NAME:8443"
 echo 'Certificado local criado. Substitua pela CA da empresa antes do uso em produção.'
 echo 'PXE/DHCP não foram alterados. Libere TCP 8443 somente para a rede de administração.'

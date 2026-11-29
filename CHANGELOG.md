@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.7
+
+- Instalador automatizado para Ubuntu Server 24.04 amd64, com senha administrativa exclusiva em arquivo root 0600 e preparação opcional da imagem cliente.
+- Gerador de ISO do servidor com instalação assistida de rede, disco e conta Linux; publicação separada das atualizações assinadas do painel.
+- ISO cliente com instalador Debian Live e download autenticado pelo HTTPS do painel, restrito a administradores.
+- Tutorial ilustrado em Markdown e PDF, com capturas reais de um ambiente de demonstração e instruções para máquinas físicas e virtuais.
+
 ## 0.2.6
 
 - Corrige a tela vazia no console VNC: permite imagens data: na diretiva img-src da CSP, utilizadas pelos trechos Tight JPEG/PNG do noVNC. Teste de pixels JPEG no Chrome reproduz a falha antes da correção e valida a imagem depois.

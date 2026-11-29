@@ -89,6 +89,7 @@ function renderFleet(fleet) {
   $('count-devices').textContent = fleet.devices.length; $('count-online').textContent = fleet.devices.filter(item=>item.online).length; $('count-groups').textContent = fleet.groups.length;
   $('pending-count').textContent = fleet.devices.filter(item=>!item.approved).length + ' pendentes';
   $('boot-files').replaceChildren(...Object.entries(fleet.boot.files).map(([name,exists])=>{const item=node('div','boot-file');item.append(node('span','mono',name),node('span',exists?'status online':'status pending',exists?'Disponível':'Ainda não gerado'));return item;}));
+  $('download-client-iso').hidden = !remoteAdmin || !fleet.boot.iso_available;
   $('boot-message').textContent = (fleet.boot.image_available ? 'Arquivos disponíveis no servidor. ' : 'A imagem ainda precisa ser gerada e publicada no servidor. ') + fleet.boot.message;
 }
 function initializeFleetUI() {
